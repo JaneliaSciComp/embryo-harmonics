@@ -51,6 +51,30 @@ def test_ovoid_pipeline_end_to_end(tmp_path, folder, extra_args):
         assert file["max_relative_radius"][()] <= 1
 
 
+def test_horn_z_max_orders_labels_reach_the_coefficients(tmp_path):
+    """Selecting the z-horn modes by order should store their radial and axial
+    orders next to the coefficients.
+    """
+    harmonics_file = tmp_path / "harmonics.h5"
+    run_script(
+        "ovoid-horn-z", "process_geometry.py", COEFFICIENT_FILE,
+        "--output-file", harmonics_file, "--max-orders", 2, 1, 1, "--mesh-size", 20,
+        cwd=tmp_path,
+    )
+    run_script(
+        "ovoid-horn-z", "process_all_genes.py", GENE_PATH, harmonics_file,
+        "--output-file", "coefficients.h5", cwd=tmp_path,
+    )
+
+    with h5py.File(tmp_path / "coefficients.h5", "r") as file:
+        assert file["gene_coefficients"].shape[2] == 3 * 2 * 3
+        assert list(file["angular_orders"][:]) == [0] * 6 + [1] * 12
+        assert list(file["radial_orders"][:]) == [0] * 3 + [1] * 3 + [0] * 6 + [1] * 6
+        assert list(file["axial_orders"][:6]) == [0, 1, 2, 0, 1, 2]
+        assert list(file["axial_orders"][6:12]) == [0, 0, 1, 1, 2, 2]
+        assert np.all(np.isfinite(file["gene_coefficients"][:]))
+
+
 def test_compare_approximations(tmp_path):
     """The comparison should score the exact harmonics perfectly and write a
     figure and a metrics table.

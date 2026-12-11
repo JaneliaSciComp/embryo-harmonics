@@ -56,7 +56,7 @@ def parse_args():
     return parser.parse_args()
 
 
-def write_meta_data(file, gene_data_loader, time_steps, harmonics, center, fill):
+def write_meta_data(file, gene_data_loader, time_steps, harmonics, center, fill, result_path):
     """Write metadata about the harmonic coefficients to the given HDF5 file."""
     # Write gene and tissue names
     file.create_dataset(
@@ -75,6 +75,11 @@ def write_meta_data(file, gene_data_loader, time_steps, harmonics, center, fill)
     file.create_dataset("harmonic_names", data=io.encode_matlab_strings(harmonic_names))
     file.create_dataset("angular_orders", data=harmonics.angular_orders)
     file.create_dataset("trig_kinds", data=harmonics.trig_kinds.astype("S3"))
+    # Radial and axial orders, which only the Webster-Horn (in z) modes have
+    with h5py.File(result_path, "r") as result_file:
+        for name in ("radial_orders", "axial_orders"):
+            if name in result_file["/harmonics/000"]:
+                file.create_dataset(name, data=result_file[f"/harmonics/000/{name}"][:])
 
     # The position (in voxels) moved to the ovoid's center, and how far out
     # the outermost cell lies relative to the outline (> 1 means outside)
@@ -160,7 +165,10 @@ def main():
     with h5py.File(target_file_name, "w") as target_file:
         target_file.attrs["log1p"] = args.log1p
         logger.info("Write data to %s", target_file_name)
-        write_meta_data(target_file, gene_data_loader, time_steps, harmonics, center, fill)
+        write_meta_data(
+            target_file, gene_data_loader, time_steps, harmonics, center, fill,
+            args.result_path,
+        )
         write_data(target_file, gene_data_loader, harmonics, time_steps, center, logger)
 
 

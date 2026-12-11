@@ -54,6 +54,18 @@ def parse_args():
         help="Continue the tail along its end tangents until the radius has "
         "dropped by this fraction, e.g. 0.8 (default: %(default)s, no continuation)",
     )
+    parser.add_argument(
+        "--max-orders",
+        type=int,
+        nargs=3,
+        default=None,
+        metavar=("AXIAL", "RADIAL", "ANGULAR"),
+        help="Instead of the --n-harmonics lowest modes, compute all modes up "
+        "to these (0-based, inclusive) axial, radial and angular orders, e.g. "
+        "10 4 4. With the cos/sin pair of every angular order above 0, these "
+        "are (AXIAL + 1) * (RADIAL + 1) * (2 * ANGULAR + 1) harmonics, sorted "
+        "by angular, radial and axial order instead of by eigenvalue",
+    )
     return parser.parse_args()
 
 
@@ -88,12 +100,12 @@ def main():
                 linear_fraction=args.taper,
             )
         mesh = embryo_model.generate_meridian_mesh(mesh_size=args.mesh_size)
-        harmonics, _ = compute_webster_horn_meridian_harmonics(
-            mesh, embryo_model, n=args.n_harmonics
+        harmonics, labels = compute_webster_horn_meridian_harmonics(
+            mesh, embryo_model, n=args.n_harmonics, max_orders=args.max_orders
         )
 
         logger.info("Saving meridian mesh and harmonics to %s", output_file)
-        save_axisymmetric_harmonics(output_file, time_step, harmonics)
+        save_axisymmetric_harmonics(output_file, time_step, harmonics, labels)
 
 
 if __name__ == "__main__":

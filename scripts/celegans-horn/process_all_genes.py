@@ -55,6 +55,15 @@ def parse_args():
     return parser.parse_args()
 
 
+def copy_order_labels(file, result_path, time):
+    """Copy the radial and axial orders of the modes, if they were stored."""
+    with h5py.File(result_path, "r") as result_file:
+        group = result_file[f"/harmonics/{time:03d}"]
+        for name in ("radial_orders", "axial_orders"):
+            if name in group:
+                file.create_dataset(name, data=group[name][:])
+
+
 def write_meta_data(file, gene_data_loader, time_steps, first_harmonics, n_harmonics):
     """Write metadata about the harmonic coefficients to the given HDF5 file."""
     # Write gene and tissue names
@@ -178,6 +187,7 @@ def main():
         write_meta_data(
             target_file, gene_data_loader, time_steps, first_harmonics, n_harmonics
         )
+        copy_order_labels(target_file, args.result_path, time_steps[0] - args.time_offset)
         write_data(
             target_file,
             gene_data_loader,
