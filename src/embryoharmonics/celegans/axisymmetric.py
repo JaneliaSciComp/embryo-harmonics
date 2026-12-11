@@ -393,6 +393,7 @@ def save_axisymmetric_harmonics(
         file_name: str,
         time: int,
         harmonics: AxisymmetricHarmonics,
+        labels: list[tuple[int, int, int]] | None = None,
 ):
     """Store meridian mesh and axisymmetric harmonics for one time point in
     an HDF5 file, in the layout of :func:`embryoharmonics.io.save_time_point`
@@ -401,6 +402,9 @@ def save_axisymmetric_harmonics(
     :param file_name: The name of the HDF5 file (must end with .h5)
     :param time: The time point to store the data under
     :param harmonics: The axisymmetric harmonics to store
+    :param labels: The Webster-Horn ``(m, l, n)`` labels of the modes; if
+        given, the 0-based radial orders l - 1 and axial orders n are stored
+        as well
     """
     io.save_time_point(file_name, time, harmonics.mesh, harmonics)
     key = f"{time:03d}"
@@ -413,6 +417,10 @@ def save_axisymmetric_harmonics(
             f"/harmonics/{key}/trig_kinds",
             data=harmonics.trig_kinds.astype("S3")
         )
+        if labels is not None:
+            _, radial, axial = np.array(labels, dtype=np.int64).T
+            h5file.create_dataset(f"/harmonics/{key}/radial_orders", data=radial - 1)
+            h5file.create_dataset(f"/harmonics/{key}/axial_orders", data=axial)
 
 
 def load_axisymmetric_harmonics(
