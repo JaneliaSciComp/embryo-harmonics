@@ -23,6 +23,7 @@ from embryoharmonics.celegans.webster_horn_harmonics import (
     _branch_modes,
     _select_modes,
     meridian_harmonics,
+    order_modes,
 )
 from embryoharmonics.webster_horn import assemble_sturm_liouville, sturm_liouville
 
@@ -39,6 +40,7 @@ def compute_horn_z_harmonics(
         n: int = 10,
         caps: str = "natural",
         angular_order: int | None = None,
+        max_orders: tuple[int, int, int] | None = None,
         max_wall_angle: float = 60.0,
         n_samples: int = 400,
 ) -> tuple["AxisymmetricHarmonics", list[tuple[int, int, int]]]:
@@ -65,6 +67,10 @@ def compute_horn_z_harmonics(
     :param caps: The cap treatment, one of :data:`CAP_TREATMENTS`
     :param angular_order: If given, compute only this azimuthal branch m
         ('cos' only; the degenerate 'sin' partners are not duplicated)
+    :param max_orders: If given, ignore ``n`` and ``angular_order`` and compute
+        all modes up to these (axial, radial, angular) orders instead, in a
+        fixed order (see
+        :func:`embryoharmonics.celegans.webster_horn_harmonics.order_modes`)
     :param max_wall_angle: The wall angle in degrees at which ``flat`` caps
         cut the body
     :param n_samples: The number of outline points to sample the profile at
@@ -86,7 +92,9 @@ def compute_horn_z_harmonics(
         _logger.info("Flat caps at z = %.1f and z = %.1f", s[0], s[-1])
 
     corrected = caps == "corrected"
-    if angular_order is None:
+    if max_orders is not None:
+        candidates = order_modes(s, R_horn, max_orders, corrected=corrected)
+    elif angular_order is None:
         candidates = _select_modes(s, R_horn, n, corrected=corrected)
     else:
         candidates = _branch_modes(s, R_horn, n, angular_order, corrected=corrected)

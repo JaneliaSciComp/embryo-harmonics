@@ -77,6 +77,7 @@ def compute_webster_horn_meridian_harmonics(
         *,
         n: int = 10,
         angular_order: int | None = None,
+        max_orders: tuple[int, int, int] | None = None,
         n_samples: int = 200,
 ) -> tuple["AxisymmetricHarmonics", list[tuple[int, int, int]]]:
     """Approximate the first ``n`` harmonics of a (rotationally symmetric)
@@ -97,12 +98,17 @@ def compute_webster_horn_meridian_harmonics(
     :param angular_order: If given, compute only this azimuthal branch m: the
         n lowest modes across its radial branches, one entry per mode ('cos'
         only; the degenerate 'sin' partners are not duplicated)
+    :param max_orders: If given, ignore ``n`` and ``angular_order`` and compute
+        all modes up to these (axial, radial, angular) orders instead, in a
+        fixed order (see :func:`order_modes`)
     :param n_samples: The number of points to sample the axial profile at
     :return: The approximate harmonics on the meridian mesh, and their
         ``(m, l, n)`` mode labels (azimuthal order, radial branch, axial index)
     """
     s_samples, R_samples, _, z_samples = axial_profile(embryo_model, n_samples)
-    if angular_order is None:
+    if max_orders is not None:
+        candidates = order_modes(s_samples, R_samples, max_orders)
+    elif angular_order is None:
         candidates = _select_modes(s_samples, R_samples, n)
     else:
         candidates = _branch_modes(s_samples, R_samples, n, angular_order)
@@ -153,6 +159,53 @@ def meridian_harmonics(
         np.array(["cos" if c["trig"] == "none" else c["trig"] for c in candidates]),
     )
     return harmonics, [(c["m"], c["l"], c["n"]) for c in candidates]
+
+
+def order_modes(
+        s_samples: np.ndarray,
+        R_samples: np.ndarray,
+        max_orders: tuple[int, int, int],
+        *,
+        corrected: bool = False,
+) -> list[dict]:
+    """All Webster-Horn modes up to the given (inclusive, 0-based) orders:
+    axial index n, radial order l - 1 (the number of radial nodes) and
+    azimuthal order m.
+
+    The modes are not sorted by eigenvalue, but by (m, l, n) with n running
+    fastest and every m > 0 mode expanded into its cos/sin pair. This way, a
+    mode keeps its index when the geometry changes, e.g. over time.
+
+    :param s_samples: The axial grid
+    :param R_samples: The radius profile on the grid
+    :param max_orders: The highest (axial, radial, angular) order to include
+    :param corrected: Whether to include the wall-slope terms
+    :return: The (max_axial + 1) * (max_radial + 1) * (2 * max_angular + 1) modes
+    """
+    max_axial, max_radial, max_angular = max_orders
+    candidates = []
+    for m in range(max_angular + 1):
+        for l in range(1, max_radial + 2):
+            eigenvalues, envelopes = webster_envelopes(
+                s_samples, R_samples, m, l, corrected=corrected
+            )
+            if len(eigenvalues) <= max_axial:
+                raise ValueError(
+                    f"The axial grid of {len(s_samples)} points only resolves "
+                    f"{len(eigenvalues)} axial orders"
+                )
+            for idx in range(max_axial + 1):
+                for trig in ("none",) if m == 0 else ("cos", "sin"):
+                    candidates.append({
+                        "eigenvalue": eigenvalues[idx],
+                        "m": m,
+                        "l": l,
+                        "n": idx,
+                        "jp": jp_zero(m, l),
+                        "envelope": envelopes[:, idx],
+                        "trig": trig,
+                    })
+    return candidates
 
 
 def _branch_modes(

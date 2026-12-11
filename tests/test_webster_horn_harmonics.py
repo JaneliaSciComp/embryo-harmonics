@@ -155,3 +155,31 @@ def test_webster_horn_truncation_keeps_degenerate_clusters_intact(symmetric_mesh
     for indices in degenerate_clusters(labels):
         expected = 1 if labels[indices[0]][0] == 0 else 2
         assert len(indices) == expected
+
+
+def test_meridian_horn_max_orders_selects_all_modes_in_a_fixed_order(meridian_mesh):
+    """Selecting by orders yields every (m, l, n) label up to the given orders
+    once (m = 0) or as an adjacent cos/sin pair (m > 0), sorted by label, with
+    the same eigenvalues as the lowest modes selected by eigenvalue.
+    """
+    model, mesh = meridian_mesh
+    harmonics, labels = compute_webster_horn_meridian_harmonics(
+        mesh, model, max_orders=(10, 4, 4)
+    )
+
+    expected = [
+        (m, l, n)
+        for m in range(5) for l in range(1, 6) for n in range(11)
+        for _ in range(1 if m == 0 else 2)
+    ]
+    assert labels == expected
+    assert len(set(labels)) == 275 and len(harmonics) == 495
+    assert list(harmonics.angular_orders) == [m for m, _, _ in labels]
+    assert all(len(cluster) == (1 if labels[cluster[0]][0] == 0 else 2)
+               for cluster in harmonics.degenerate_clusters())
+
+    lowest, lowest_labels = compute_webster_horn_meridian_harmonics(mesh, model, n=20)
+    by_label = dict(zip(labels, harmonics.eigenvalues))
+    np.testing.assert_allclose(
+        [by_label[label] for label in lowest_labels], lowest.eigenvalues
+    )
