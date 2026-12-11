@@ -33,6 +33,9 @@ uv run python scripts/celegans/process_all_genes.py <path_to_celegans_genedata.h
     --output-file harmonic_coefficients.h5
 ```
 
+The Webster-Horn scripts (`scripts/celegans-horn`, `scripts/ovoid-horn-z`) can select the modes by order instead of by eigenvalue: `--max-orders 10 4 4` computes all modes up to axial order 10 and radial and angular order 4.
+These are 275 modes, or 495 harmonics with the cos/sin pair of every angular order above 0, sorted by angular, radial and axial order; the orders are stored with the harmonics and coefficients (`angular_orders`, `radial_orders`, `axial_orders`, `trig_kinds`).
+The modes are sampled from the meridian mesh, so high radial orders need a finer mesh than the default (e.g. `--mesh-size 2.5` for the embryo).
 
 ### Pre-twitch (ovoid) CLI scripts
 Before twitching, the embryo is an ovoid whose outline is a Fourier series of the radius around its centroid (`data/ovoid`).
